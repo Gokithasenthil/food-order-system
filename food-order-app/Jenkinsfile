@@ -1,0 +1,40 @@
+pipeline {
+  agent any
+  environment {
+    DOCKER_IMAGE = "yourdockerhubusername/food-order-app:latest"
+  }
+  stages {
+    stage('Clone Repository') {
+      steps {
+        git branch: 'main', url: 'https://github.com/your-repo/food-order-app.git'
+      }
+    }
+    stage('Build with Maven') {
+      steps { bat 'mvn clean package' }
+    }
+    stage('Run JUnit Tests') {
+      steps { bat 'mvn test' }
+    }
+    stage('Build Docker Image') {
+      steps { bat "docker build -t %DOCKER_IMAGE% ." }
+    }
+    stage('Push to DockerHub') {
+      steps {
+        withCredentials([usernamePassword(
+          credentialsId: 'dockerhub-creds',
+          usernameVariable: 'DOCKER_USER',
+          passwordVariable: 'DOCKER_PASS')]) {
+          bat "docker login -u %DOCKER_USER% -p %DOCKER_PASS%"
+          bat "docker push %DOCKER_IMAGE%"
+        }
+      }
+    }
+    stage('Deploy to Kubernetes') {
+      steps { bat 'kubectl apply -f deployment.yaml' }
+    }
+  }
+  post {
+    success { echo 'Food Order CI/CD Pipeline Success!' }
+    failure { echo 'Pipeline Failed. Check logs.' }
+  }
+}
